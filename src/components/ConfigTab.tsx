@@ -18,6 +18,20 @@ interface ConfigTabProps {
   onIngresosChange: (newIngs: Ingreso[]) => void;
   catErr: string;
   onCatErrChange: (err: string) => void;
+  userEmail?: string;
+  canManageTeam?: boolean;
+  teamEmails?: string[];
+  onTeamEmailsChange?: (emails: string[]) => void | Promise<void>;
+  legacyPending?: {
+    registros: number;
+    ingresos: number;
+    planes: number;
+    extras: number;
+  };
+  migrating?: boolean;
+  onMigrateLocal?: () => void | Promise<void>;
+  onBorrarRemoto?: (id: string) => void;
+  onSignOut?: () => void | Promise<void>;
   onToast: (t: 'ok' | 'error', m: string) => void;
 }
 
@@ -32,9 +46,19 @@ export const ConfigTab: React.FC<ConfigTabProps> = ({
   onIngresosChange,
   catErr,
   onCatErrChange,
+  userEmail,
+  canManageTeam,
+  teamEmails = [],
+  onTeamEmailsChange,
+  legacyPending,
+  migrating,
+  onMigrateLocal,
+  onBorrarRemoto,
+  onSignOut,
   onToast,
 }) => {
   const [nombresTxt, setNombresTxt] = useState('');
+  const [teamEmailInput, setTeamEmailInput] = useState('');
   const [pwaItems, setPwaItems] = useState<{ ok: boolean | null; text: string }[]>([]);
   const [ultimoRespaldo, setUltimoRespaldo] = useState<string | null>(() =>
     ld<string | null>(K_RES, null)
@@ -649,7 +673,10 @@ export const ConfigTab: React.FC<ConfigTabProps> = ({
                 onToast('ok', 'Excelente: no se detectaron duplicados de stock inicial');
                 return;
               }
-              duplicadosEliminados.forEach((d) => encolarDel(d.id, 'registros'));
+              duplicadosEliminados.forEach((d) => {
+                encolarDel(d.id, 'registros');
+                if (onBorrarRemoto) onBorrarRemoto(d.id);
+              });
               onRegistrosChange(registrosLimpios);
               onToast(
                 'ok',
@@ -661,6 +688,114 @@ export const ConfigTab: React.FC<ConfigTabProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Cuenta, equipo y sincronización Firebase */}
+      {userEmail && (
+        <div className="panel">
+          <div className="sec">Cuenta y equipo (Firestore)</div>
+          <p className="info" style={{ margin: '0 0 10px' }}>
+            Sesión iniciada como <b>{userEmail}</b>.
+          </p>
+
+          {legacyPending &&
+            legacyPending.registros +
+              legacyPending.ingresos +
+              legacyPending.planes +
+              legacyPending.extras >
+              0 &&
+            onMigrateLocal && (
+              <div style={{ marginBottom: '12px' }}>
+                <p className="info" style={{ margin: '0 0 6px' }}>
+                  Pendientes de subir desde este equipo: {legacyPending.registros} entrega(s),{' '}
+                  {legacyPending.ingresos} ingreso(s), {legacyPending.planes} lista(s) y{' '}
+                  {legacyPending.extras} estado(s).
+                </p>
+                <button
+                  className="btn-s"
+                  type="button"
+                  disabled={migrating}
+                  onClick={onMigrateLocal}
+                >
+                  {migrating ? 'Subiendo...' : 'Migrar datos locales a Firestore'}
+                </button>
+              </div>
+            )}
+
+          {canManageTeam && onTeamEmailsChange && (
+            <div style={{ marginBottom: '12px' }}>
+              <label style={{ display: 'block', fontSize: '0.84rem', marginBottom: '4px' }}>
+                Correos autorizados del equipo
+              </label>
+              <div className="tools" style={{ alignItems: 'center' }}>
+                <input
+                  type="email"
+                  placeholder="correo@empresa.com"
+                  value={teamEmailInput}
+                  onChange={(e) => setTeamEmailInput(e.target.value)}
+                  style={{ maxWidth: '280px' }}
+                />
+                <button
+                  className="btn-s"
+                  type="button"
+                  onClick={() => {
+                    const em = teamEmailInput.trim().toLowerCase();
+                    if (!em || !em.includes('@')) {
+                      onToast('error', 'Ingresa un correo válido');
+                      return;
+                    }
+                    if (teamEmails.includes(em)) {
+                      onToast('error', 'Ese correo ya está en el equipo');
+                      return;
+                    }
+                    onTeamEmailsChange([...teamEmails, em]);
+                    setTeamEmailInput('');
+                    onToast('ok', `Correo agregado: ${em}`);
+                  }}
+                >
+                  Agregar correo
+                </button>
+              </div>
+              {teamEmails.length > 0 && (
+                <div style={{ marginTop: '8px' }}>
+                  {teamEmails.map((em) => (
+                    <div
+                      key={em}
+                      className="card"
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '6px 12px',
+                      }}
+                    >
+                      <span style={{ fontSize: '0.85rem' }}>{em}</span>
+                      {em !== userEmail && (
+                        <button
+                          className="del"
+                          type="button"
+                          onClick={() =>
+                            onTeamEmailsChange(teamEmails.filter((x) => x !== em))
+                          }
+                        >
+                          Quitar
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {onSignOut && (
+            <div className="tools">
+              <button className="btn-s" type="button" onClick={onSignOut}>
+                Cerrar sesión
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

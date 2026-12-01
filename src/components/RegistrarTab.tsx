@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import {
   CatalogoOp,
   GridRow,
+  Ingreso,
   PlanDespacho,
   PlanOp,
   Registro,
@@ -57,6 +58,7 @@ interface RegistrarTabProps {
   nombre: string;
   turno: string;
   registros: Registro[];
+  ingresos?: Ingreso[];
   onRegistrosChange: (newRegs: Registro[], toSend?: Registro[]) => void;
   catalogo: CatalogoOp[];
   catLoading?: boolean;
@@ -71,6 +73,7 @@ interface RegistrarTabProps {
   opExtra: Record<string, OpExtra>;
   onUpdateOpExtra: (op: string, fdesp: string, changes: Partial<OpExtra>) => void;
   onBorrarRemoto?: (id: string) => void;
+  prefillOp?: { op: string; fdesp?: string; nonce: number } | null;
   onToast: (t: 'ok' | 'error', m: string) => void;
 }
 
@@ -95,6 +98,7 @@ export const RegistrarTab: React.FC<RegistrarTabProps> = ({
   opExtra,
   onUpdateOpExtra,
   onBorrarRemoto,
+  prefillOp,
   onToast,
 }) => {
   // Form State
@@ -416,6 +420,20 @@ export const RegistrarTab: React.FC<RegistrarTabProps> = ({
     if (ped) setFormPedido(String(ped));
     else setFormPedido('');
   };
+
+  const lastPrefillNonceRef = useRef<number>(0);
+  useEffect(() => {
+    if (!prefillOp?.op || prefillOp.nonce === lastPrefillNonceRef.current) return;
+    lastPrefillNonceRef.current = prefillOp.nonce;
+    onModoRegChange('form');
+    const found = findCatalogoOp(catalogo, prefillOp.op);
+    if (found) {
+      aplicarOpForm(found);
+    } else {
+      setFormOp(prefillOp.op);
+      setOpAplicada('');
+    }
+  }, [prefillOp, catalogo]);
 
   const handleSelectModeloForm = (idx: number, m: CatalogoOp) => {
     setFormModeloSel(idx);
