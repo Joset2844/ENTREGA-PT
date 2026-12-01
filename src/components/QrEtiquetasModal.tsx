@@ -449,23 +449,23 @@ export const QrEtiquetasModal: React.FC<QrEtiquetasModalProps> = ({
           text-align: center;
           line-height: 1.15;
         }
-        .off-emp { font-size: ${isSmall ? '8.5pt' : '12pt'}; font-weight: 800; letter-spacing: 0.2px; }
-        .off-cli { font-size: ${isSmall ? '5.4pt' : '6.8pt'}; font-weight: 600; margin-top: 0.2mm; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .off-cod { font-size: ${isSmall ? '6.5pt' : '8.6pt'}; font-weight: 700; margin-top: 1.1mm; white-space: nowrap; }
-        .off-desc { font-size: ${isSmall ? '4.8pt' : '6pt'}; font-weight: 700; margin-top: 0.4mm; line-height: 1.12; max-height: ${isSmall ? '10.5pt' : '15pt'}; overflow: hidden; }
+        .off-emp { font-size: ${isSmall ? '8.5pt' : '11.5pt'}; font-weight: 800; letter-spacing: 0.2px; }
+        .off-cli { font-size: ${isSmall ? '5.2pt' : '6.6pt'}; font-weight: 600; margin-top: 0.2mm; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .off-cod { font-size: ${isSmall ? '6.2pt' : '8.2pt'}; font-weight: 700; margin-top: 1.4mm; }
+        .off-desc { font-size: ${isSmall ? '4.8pt' : '5.9pt'}; font-weight: 700; margin-top: 0.4mm; line-height: 1.15; max-height: ${isSmall ? '14pt' : '22pt'}; overflow: hidden; }
         .off-meta {
           display: inline-grid;
           grid-template-columns: auto auto;
           column-gap: 4px;
-          row-gap: 0.25mm;
-          margin-top: 1.1mm;
-          font-size: ${isSmall ? '5.6pt' : '7.2pt'};
+          row-gap: 0.3mm;
+          margin-top: 1.4mm;
+          font-size: ${isSmall ? '5.5pt' : '7pt'};
           font-weight: 700;
           text-align: left;
         }
         .off-k { text-align: right; }
         .off-lote { grid-column: 1 / -1; text-align: center; margin-top: 0.2mm; }
-        .off-num { font-size: ${isSmall ? '6pt' : '7.6pt'}; font-weight: 700; margin-top: 1mm; }
+        .off-num { font-size: ${isSmall ? '6pt' : '7.4pt'}; font-weight: 700; margin-top: 1.3mm; }
         .off-qr { flex: none; display: flex; align-items: center; justify-content: center; }
         .off-qr img { width: ${qrOfMm}mm; height: ${qrOfMm}mm; display: block; image-rendering: pixelated; }
 

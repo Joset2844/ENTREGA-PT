@@ -6,6 +6,7 @@ import { K_CAT, K_CATTS, K_RES, ld, sv } from '../services/storage';
 import { archivoOk } from '../services/excel';
 import { hoy, norm, sanitizarStockDuplicados } from '../utils/helpers';
 import { encolarDel, validoRec } from '../services/sheets';
+import { QrEtiquetasModal } from './QrEtiquetasModal';
 
 interface ConfigTabProps {
   nombres: string[];
@@ -59,6 +60,7 @@ export const ConfigTab: React.FC<ConfigTabProps> = ({
 }) => {
   const [nombresTxt, setNombresTxt] = useState('');
   const [teamEmailInput, setTeamEmailInput] = useState('');
+  const [showQrEtiquetas, setShowQrEtiquetas] = useState(false);
   const [pwaItems, setPwaItems] = useState<{ ok: boolean | null; text: string }[]>([]);
   const [ultimoRespaldo, setUltimoRespaldo] = useState<string | null>(() =>
     ld<string | null>(K_RES, null)
@@ -603,6 +605,14 @@ export const ConfigTab: React.FC<ConfigTabProps> = ({
           >
             Importar Excel (solo este equipo)
           </button>
+          <button
+            className="btn-s"
+            type="button"
+            onClick={() => setShowQrEtiquetas(true)}
+            style={{ borderColor: 'var(--amber)', fontWeight: 700 }}
+          >
+            🏷️ Etiquetas QR
+          </button>
           <input
             type="file"
             ref={fileInputRef}
@@ -795,6 +805,14 @@ export const ConfigTab: React.FC<ConfigTabProps> = ({
             </div>
           )}
         </div>
+      )}
+
+      {showQrEtiquetas && (
+        <QrEtiquetasModal
+          catalogo={catalogo}
+          onClose={() => setShowQrEtiquetas(false)}
+          onToast={onToast}
+        />
       )}
     </div>
   );
