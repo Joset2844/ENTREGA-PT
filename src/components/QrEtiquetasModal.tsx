@@ -27,23 +27,60 @@ interface CatalogFlatRow {
   ped: number;
 }
 
+type PrintMode = 'a4-esquina' | 'rollo' | 'a4-grilla';
+
+const QR_PRINT_CFG_KEY = 'ctrl_qr_print_cfg';
+
+interface StoredPrintCfg {
+  sizeId?: LabelSizeId;
+  customW?: string;
+  customH?: string;
+  printMode?: PrintMode;
+  scalePct?: string;
+  offsetX?: string;
+  offsetY?: string;
+}
+
+function loadPrintCfg(): StoredPrintCfg {
+  try {
+    const raw = localStorage.getItem(QR_PRINT_CFG_KEY);
+    return raw ? (JSON.parse(raw) as StoredPrintCfg) : {};
+  } catch {
+    return {};
+  }
+}
+
 export const QrEtiquetasModal: React.FC<QrEtiquetasModalProps> = ({
   catalogo,
   onClose,
   onToast,
 }) => {
+  const initCfg = useMemo(() => loadPrintCfg(), []);
   const [busqueda, setBusqueda] = useState('');
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [activeKey, setActiveKey] = useState<string>('');
-  const [sizeId, setSizeId] = useState<LabelSizeId>('100x50');
-  const [customW, setCustomW] = useState('100');
-  const [customH, setCustomH] = useState('50');
+  const [sizeId, setSizeId] = useState<LabelSizeId>(initCfg.sizeId || '100x50');
+  const [customW, setCustomW] = useState(initCfg.customW || '100');
+  const [customH, setCustomH] = useState(initCfg.customH || '50');
+  const [printMode, setPrintMode] = useState<PrintMode>(initCfg.printMode || 'a4-esquina');
+  const [scalePct, setScalePct] = useState(initCfg.scalePct || '35');
+  const [offsetX, setOffsetX] = useState(initCfg.offsetX || '0');
+  const [offsetY, setOffsetY] = useState(initCfg.offsetY || '0');
   const [copies, setCopies] = useState('1');
   const [unidEmp, setUnidEmp] = useState('');
   const [empaque, setEmpaque] = useState<'caja' | 'paquete'>('caja');
   const [incluirPed, setIncluirPed] = useState(true);
   const [previewUrl, setPreviewUrl] = useState('');
   const [showGuide, setShowGuide] = useState(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        QR_PRINT_CFG_KEY,
+        JSON.stringify({ sizeId, customW, customH, printMode, scalePct, offsetX, offsetY })
+      );
+    } catch {}
+  }, [sizeId, customW, customH, printMode, scalePct, offsetX, offsetY]);
 
   const resolvedDims = useMemo(() => {
     if (sizeId === 'custom') {
@@ -169,6 +206,10 @@ export const QrEtiquetasModal: React.FC<QrEtiquetasModalProps> = ({
 
     const { widthMm, heightMm } = resolvedDims;
     const numCopies = Math.min(50, Math.max(1, parseInt(copies, 10) || 1));
+    const scaleNum = Math.min(200, Math.max(10, Number(scalePct) || 35));
+    const scaleFactor = scaleNum / 100;
+    const offX = Math.min(80, Math.max(-20, Number(offsetX) || 0));
+    const offY = Math.min(80, Math.max(-20, Number(offsetY) || 0));
 
     const escapeHtml = (s: string) =>
       String(s || '').replace(/[&<>"']/g, (c) =>
@@ -180,7 +221,7 @@ export const QrEtiquetasModal: React.FC<QrEtiquetasModalProps> = ({
         const payload = buildPayloadForRow(row);
         const qrText = buildQrString(payload);
         const dataUrl = await QRCode.toDataURL(qrText, {
-          width: 320,
+          width: 480,
           margin: 1,
           errorCorrectionLevel: 'M',
         });
@@ -191,7 +232,7 @@ export const QrEtiquetasModal: React.FC<QrEtiquetasModalProps> = ({
     const labelsHtml: string[] = [];
     rendered.forEach(({ row, payload, dataUrl }) => {
       for (let cp = 0; cp < numCopies; cp++) {
-        labelsHtml.push(`
+        const card = `
           <div class="lbl">
             <div class="qr"><img src="${dataUrl}" alt="QR" /></div>
             <div class="txt">
@@ -205,7 +246,12 @@ export const QrEtiquetasModal: React.FC<QrEtiquetasModalProps> = ({
               </div>
             </div>
           </div>
-        `);
+        `;
+        if (printMode === 'a4-esquina') {
+          labelsHtml.push(`<div class="a4-page"><div class="a4-scale">${card}</div></div>`);
+        } else {
+          labelsHtml.push(card);
+        }
       }
     });
 
@@ -220,25 +266,86 @@ export const QrEtiquetasModal: React.FC<QrEtiquetasModalProps> = ({
       ? Math.min(48, Math.round(heightMm * 0.46))
       : Math.max(26, Math.min(40, heightMm - 11));
 
+    const pageCss =
+      printMode === 'a4-esquina'
+        ? `
+          @page { size: A4 portrait; margin: 0; }
+          html, body { margin: 0; padding: 0; width: 210mm; background: #fff; }
+          .a4-page {
+            position: relative;
+            width: 210mm;
+            height: 296mm;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            page-break-after: always;
+            break-after: page;
+          }
+          .a4-page:last-child { page-break-after: auto; break-after: auto; }
+          .a4-scale {
+            position: absolute;
+            top: ${offY}mm;
+            left: ${offX}mm;
+            width: ${widthMm}mm;
+            height: ${heightMm}mm;
+            transform-origin: top left;
+            transform: scale(${scaleFactor});
+          }
+          .lbl {
+            width: ${widthMm}mm;
+            height: ${heightMm}mm;
+          }
+        `
+        : printMode === 'a4-grilla'
+        ? `
+          @page { size: A4 portrait; margin: 6mm; }
+          html, body { margin: 0; padding: 0; background: #fff; }
+          .grid-a4 {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2mm;
+            align-content: flex-start;
+          }
+          .lbl {
+            width: ${widthMm}mm;
+            height: ${heightMm}mm;
+            border: 0.25mm dashed #bbb;
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+        `
+        : `
+          @page { size: ${widthMm}mm ${heightMm}mm; margin: 0; }
+          html, body { margin: 0; padding: 0; width: ${widthMm}mm; background: #fff; }
+          .lbl {
+            width: ${widthMm}mm;
+            height: ${heightMm}mm;
+            page-break-after: always;
+            break-after: page;
+          }
+          .lbl:last-child { page-break-after: auto; break-after: auto; }
+        `;
+
+    const bodyContent =
+      printMode === 'a4-grilla'
+        ? `<div class="grid-a4">${labelsHtml.join('')}</div>`
+        : labelsHtml.join('');
+
     const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Etiquetas QR</title>
       <style>
-        @page { size: ${widthMm}mm ${heightMm}mm; margin: 1.5mm; }
         * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        body { margin: 0; font-family: Arial, sans-serif; color: #000; }
+        body { font-family: Arial, sans-serif; color: #000; }
+        ${pageCss}
         .lbl {
-          width: ${widthMm - 3}mm;
-          height: ${heightMm - 3}mm;
           display: flex;
           flex-direction: ${isSquareLarge ? 'column' : 'row'};
           align-items: center;
           gap: ${isSmall ? '2mm' : '3mm'};
-          padding: ${isSmall ? '1.5mm' : '2.5mm'};
-          page-break-after: always;
+          padding: ${isSmall ? '1.5mm' : '2mm'};
           overflow: hidden;
         }
-        .lbl:last-child { page-break-after: auto; }
         .qr { flex: none; }
-        .qr img { width: ${qrMm}mm; height: ${qrMm}mm; display: block; }
+        .qr img { width: ${qrMm}mm; height: ${qrMm}mm; display: block; image-rendering: pixelated; }
         .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.8mm; }
         .op { font-size: ${isSmall ? '10pt' : '14pt'}; font-weight: 800; letter-spacing: 0.2px; }
         .sap { font-size: ${isSmall ? '8pt' : '10.5pt'}; font-weight: 700; font-family: monospace; }
@@ -246,7 +353,7 @@ export const QrEtiquetasModal: React.FC<QrEtiquetasModalProps> = ({
         .desc { font-size: ${isSmall ? '6pt' : '8pt'}; line-height: 1.2; max-height: ${isSmall ? '16pt' : '30pt'}; overflow: hidden; }
         .foot { display: flex; gap: 6px; font-size: ${isSmall ? '6.5pt' : '8.5pt'}; margin-top: 1mm; }
       </style>
-    </head><body>${labelsHtml.join('')}</body></html>`;
+    </head><body>${bodyContent}</body></html>`;
 
     const fr = document.createElement('iframe');
     fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
@@ -469,7 +576,7 @@ export const QrEtiquetasModal: React.FC<QrEtiquetasModalProps> = ({
             </p>
             <ol style={{ margin: 0, paddingLeft: '18px' }}>
               <li>
-                <strong>Opción 1 — Imprimir directo desde aquí (más rápida):</strong> Marca las OPs, elige la medida de tu rollo (o pon <em>Medida personalizada</em>) y pulsa <strong>Imprimir etiqueta(s)</strong>. En la ventana de Windows selecciona tu impresora <strong>Zebra</strong>.
+                <strong>Opción 1 — Imprimir directo desde aquí (ya pre-calibrado para tu Zebra):</strong> Usa el modo <em>Zebra A4 esquina sup. izq.</em> con <strong>Escala 35%</strong> (sin márgenes). En el diálogo de Chrome deja la escala en <strong>Predeterminado (100%)</strong> y pulsa Imprimir — ya sale en el tamaño correcto sin ajustar nada cada vez. (Si configuras el tamaño exacto del rollo en el driver de Windows, puedes cambiar a <em>Rollo directo mm</em>.)
               </li>
               <li>
                 <strong>Opción 2 — Usar tu plantilla en ZebraDesigner Básico:</strong> Selecciona la OP y pulsa <strong>📋 Copiar texto QR</strong> para pegarlo en un objeto <em>Código QR → Datos fijos</em> dentro de zDesign, o pulsa <strong>🖼️ Descargar PNG</strong> para insertar la imagen del QR directo en tu etiqueta.
@@ -662,6 +769,73 @@ export const QrEtiquetasModal: React.FC<QrEtiquetasModalProps> = ({
                       onChange={(e) => setCustomH(e.target.value)}
                       style={{ minHeight: '38px' }}
                     />
+                  </div>
+                </div>
+              )}
+
+              <div className="field" style={{ marginBottom: '8px' }}>
+                <label>Modo de impresión en navegador</label>
+                <select
+                  value={printMode}
+                  onChange={(e) => setPrintMode(e.target.value as PrintMode)}
+                  style={{ minHeight: '38px', fontSize: '0.84rem' }}
+                >
+                  <option value="a4-esquina">Zebra — A4 esquina sup. izq. (auto-escala, sin márgenes)</option>
+                  <option value="rollo">Rollo térmico directo (tamaño exacto mm)</option>
+                  <option value="a4-grilla">Hoja A4 completa (varias etiquetas por hoja)</option>
+                </select>
+              </div>
+
+              {printMode === 'a4-esquina' && (
+                <div
+                  style={{
+                    background: 'var(--alt)',
+                    border: '1px solid var(--border)',
+                    borderRadius: '8px',
+                    padding: '8px 10px',
+                    marginBottom: '8px',
+                  }}
+                >
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+                    <div className="field" style={{ marginBottom: 0 }}>
+                      <label style={{ fontSize: '0.72rem' }}>Escala (%)</label>
+                      <input
+                        type="number"
+                        min="10"
+                        max="200"
+                        className="mono"
+                        value={scalePct}
+                        onChange={(e) => setScalePct(e.target.value)}
+                        style={{ minHeight: '34px', fontSize: '0.84rem' }}
+                      />
+                    </div>
+                    <div className="field" style={{ marginBottom: 0 }}>
+                      <label style={{ fontSize: '0.72rem' }}>Mover X (mm)</label>
+                      <input
+                        type="number"
+                        min="-20"
+                        max="80"
+                        className="mono"
+                        value={offsetX}
+                        onChange={(e) => setOffsetX(e.target.value)}
+                        style={{ minHeight: '34px', fontSize: '0.84rem' }}
+                      />
+                    </div>
+                    <div className="field" style={{ marginBottom: 0 }}>
+                      <label style={{ fontSize: '0.72rem' }}>Mover Y (mm)</label>
+                      <input
+                        type="number"
+                        min="-20"
+                        max="80"
+                        className="mono"
+                        value={offsetY}
+                        onChange={(e) => setOffsetY(e.target.value)}
+                        style={{ minHeight: '34px', fontSize: '0.84rem' }}
+                      />
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--muted)', marginTop: '5px' }}>
+                    Deja Chrome en Escala <b>Predeterminado (100%)</b> — la etiqueta ya se imprime en la esquina sup. izquierda al <b>{Math.min(200, Math.max(10, Number(scalePct) || 35))}%</b> y sin márgenes.
                   </div>
                 </div>
               )}
