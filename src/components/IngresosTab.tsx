@@ -14,7 +14,6 @@ import {
 import { K_IGRID, ld, sv } from '../services/storage';
 import { descargarXml, xmlIngresos } from '../services/excel';
 import { QrScannerModal } from './QrScannerModal';
-import { QrEtiquetasModal } from './QrEtiquetasModal';
 import { QrParsedResult } from '../utils/qr';
 import { EditarEntradaModal } from './EditarEntradaModal';
 
@@ -87,7 +86,6 @@ export const IngresosTab: React.FC<IngresosTabProps> = ({
   const [filterTexto, setFilterTexto] = useState('');
   const [vistaIng, setVistaIng] = useState<'lista' | 'resumen'>('lista');
   const [showQrScanner, setShowQrScanner] = useState(false);
-  const [showQrEtiquetas, setShowQrEtiquetas] = useState(false);
   const [editingIng, setEditingIng] = useState<Ingreso | null>(null);
 
   // Load grid draft on date change
@@ -766,13 +764,6 @@ export const IngresosTab: React.FC<IngresosTabProps> = ({
             <button
               className="btn-s"
               type="button"
-              onClick={() => setShowQrEtiquetas(true)}
-            >
-              🏷️ Etiquetas QR
-            </button>
-            <button
-              className="btn-s"
-              type="button"
               onClick={() => {
                 const updated = [...igrid, { op: '', mod: '', emp: 'caja', u: '', c: '' }];
                 setIgrid(updated);
@@ -944,26 +935,16 @@ export const IngresosTab: React.FC<IngresosTabProps> = ({
       {modoIng === 'form' && (
         <div id="ingForm" className="panel">
           <div className="fcol">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
               <div className="sec" style={{ margin: 0 }}>Ingreso a almacén</div>
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="btn-s"
-                  style={{ minHeight: '34px', padding: '4px 12px', borderColor: 'var(--amber)', fontWeight: 700 }}
-                  onClick={() => setShowQrScanner(true)}
-                >
-                  Escanear QR
-                </button>
-                <button
-                  type="button"
-                  className="btn-s"
-                  style={{ minHeight: '34px', padding: '4px 12px' }}
-                  onClick={() => setShowQrEtiquetas(true)}
-                >
-                  🏷️ Etiquetas QR
-                </button>
-              </div>
+              <button
+                type="button"
+                className="btn-s"
+                style={{ minHeight: '34px', padding: '4px 12px', borderColor: 'var(--amber)', fontWeight: 700 }}
+                onClick={() => setShowQrScanner(true)}
+              >
+                Escanear QR
+              </button>
             </div>
             <div className="field">
               <label>OP</label>
@@ -1365,14 +1346,6 @@ export const IngresosTab: React.FC<IngresosTabProps> = ({
           catalogo={catalogo}
           onScan={handleQrScanned}
           onClose={() => setShowQrScanner(false)}
-        />
-      )}
-
-      {showQrEtiquetas && (
-        <QrEtiquetasModal
-          catalogo={catalogo}
-          onClose={() => setShowQrEtiquetas(false)}
-          onToast={onToast}
         />
       )}
 
