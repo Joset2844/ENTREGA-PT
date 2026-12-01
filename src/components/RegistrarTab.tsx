@@ -264,14 +264,20 @@ export const RegistrarTab: React.FC<RegistrarTabProps> = ({
       } else {
         // newStock is 0: remove all stock records for this OP in this despacho
         updatedRegs = updatedRegs.filter((x) => !stockRecs.some((s) => s.id === x.id));
-        stockRecs.forEach((s) => encolarDel(s.id, 'registros'));
+        stockRecs.forEach((s) => {
+          encolarDel(s.id, 'registros');
+          if (onBorrarRemoto) onBorrarRemoto(s.id);
+        });
       }
 
       // If duplicate stock records were present, delete them permanently
       if (stockRecs.length > 1) {
         const dups = stockRecs.slice(1);
         updatedRegs = updatedRegs.filter((x) => !dups.some((d) => d.id === x.id));
-        dups.forEach((d) => encolarDel(d.id, 'registros'));
+        dups.forEach((d) => {
+          encolarDel(d.id, 'registros');
+          if (onBorrarRemoto) onBorrarRemoto(d.id);
+        });
       }
     } else if (newStock > 0) {
       const ref = updatedRegs.find(
@@ -307,7 +313,10 @@ export const RegistrarTab: React.FC<RegistrarTabProps> = ({
 
     // Safety sanitizer
     const { registrosLimpios, duplicadosEliminados } = sanitizarStockDuplicados(updatedRegs);
-    duplicadosEliminados.forEach((d) => encolarDel(d.id, 'registros'));
+    duplicadosEliminados.forEach((d) => {
+      encolarDel(d.id, 'registros');
+      if (onBorrarRemoto) onBorrarRemoto(d.id);
+    });
     updatedRegs = registrosLimpios;
 
     const camb = recalcularEstados(op, modalFd, updatedRegs, planesOp);
@@ -1033,7 +1042,10 @@ export const RegistrarTab: React.FC<RegistrarTabProps> = ({
         if (existingStockRecs.length > 1) {
           const dups = existingStockRecs.slice(1);
           workingRegs = workingRegs.filter((x) => !dups.some((d) => d.id === x.id));
-          dups.forEach((d) => encolarDel(d.id, 'registros'));
+          dups.forEach((d) => {
+            encolarDel(d.id, 'registros');
+            if (onBorrarRemoto) onBorrarRemoto(d.id);
+          });
         }
       } else {
         // Check if there is an empty placeholder card without deliveries that can hold the stock
@@ -1102,7 +1114,10 @@ export const RegistrarTab: React.FC<RegistrarTabProps> = ({
 
     // Sanitizer guarantees 0 stock duplicates
     const { registrosLimpios, duplicadosEliminados } = sanitizarStockDuplicados(combinedRegs);
-    duplicadosEliminados.forEach((d) => encolarDel(d.id, 'registros'));
+    duplicadosEliminados.forEach((d) => {
+      encolarDel(d.id, 'registros');
+      if (onBorrarRemoto) onBorrarRemoto(d.id);
+    });
     combinedRegs = registrosLimpios;
 
     // Recalculate status for all affected OPs
